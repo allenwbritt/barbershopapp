@@ -10,8 +10,13 @@ export default function Index() {
 
   useEffect(() => {
     if (loading) return;
-    if (user) router.replace("/(tabs)/home");
-    else router.replace("/(auth)/welcome");
+    if (user) {
+      if (["admin", "owner", "manager"].includes(user.role)) {
+        router.replace("/admin");
+      } else {
+        router.replace("/(tabs)/home");
+      }
+    } else router.replace("/(auth)/welcome");
   }, [loading, user, router]);
 
   return (

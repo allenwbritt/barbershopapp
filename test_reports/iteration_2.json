@@ -1,0 +1,46 @@
+{
+  "summary": "Iteration 2 — Admin module testing. Backend: 20/20 admin pytest tests PASS (auth role check, overview KPIs, 401/403 guards, bookings list+PATCH, customer search+wallet-adjust including negative-overdraft 400, barbers/services CRUD, transactions w/ user fields, memberships-only, broadcast (all/members/non_members), staff list, role.change, reports 30-day series, audit list w/ admin_email+details). Every sensitive admin action writes an audit log entry verified via /api/admin/audit. Customer regression OTP→customer role still works. Frontend (desktop 1280×800): /admin/login renders, OTP shown via dev_hint, sign-in redirects to /admin; Overview shows 8 KPI cards + 7-day revenue bar chart + tier breakdown; Bookings/Customers/Barbers/Services/Broadcast/Memberships/Wallet-Activity/Reports/Staff/Audit all render and basic actions (search, filter chip, add barber, add service, adjust wallet, broadcast send, role change) verified end-to-end with real backend writes confirmed in audit table. Customer flow at '/' regression: Welcome screen ('Grooming, elevated.' + Get Started + 'I'm a member — Sign in') still renders correctly.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AdminShell sidebar nav", "issue": "Selector [data-testid=\"admin-nav-<key>\"] matches 2 elements in DOM at desktop viewport (Playwright reports 'resolved to 2 elements'). Mobile chip-nav uses admin-mobnav-* (different ID) per code, so the duplicate is unexpected. The duplicate hidden element causes strict-mode click() failures unless using direct URL navigation. Likely the sidebar component is rendered twice or there's an extra hidden View with the same testID. Non-blocking (users still navigate fine) but please dedupe.", "testID": "admin-nav-*", "priority": "MEDIUM"},
+      {"component": "Staff page (promote-btn)", "issue": "After successful promote (verified by role.change entry in /api/admin/audit), the staff-table does NOT auto-refresh — the newly-promoted email does not appear in the table without a manual page reload. Add a refetch of GET /api/admin/staff after the POST /api/admin/users/{id}/role success.", "testID": "promote-btn / staff-table", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Admin Overview", "issues": ["Looks clean at 1280×800. Numbers populate. 7-day chart only one bar tall (current day) because seeded data is single-day — expected, not a bug."]},
+      {"screen": "Customers", "issues": ["Email column wraps in narrow column; consider widening or using ellipsis for long TEST_ prefixed emails."]}
+    ],
+    "react_native_issues": [
+      {"component": "TouchableOpacity (web)", "issue": "Console warning: 'props.pointerEvents is deprecated. Use style.pointerEvents' — emanates from react-native-web. Harmless; library-level."}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_admin.py",
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/admin_results.xml"
+  ],
+  "action_items": [
+    "Investigate duplicate [data-testid=\"admin-nav-<key>\"] in DOM at desktop viewport in /app/frontend/src/AdminShell.tsx — ensure only one element carries each admin-nav-* testID; mobile chip-nav should keep admin-mobnav-*.",
+    "Fix Staff page: after promote (POST /api/admin/users/{id}/role), refetch the staff list so the promoted user appears in the table without manual reload.",
+    "(Polish) Long TEST_-prefixed emails in Customers table wrap onto 2 lines — consider truncating or widening EMAIL column."
+  ],
+  "critical_code_review_comments": [
+    "server.py is now 1189 lines — well above the 700-line guideline. Strongly recommend splitting into routers/modules (auth.py, wallet.py, bookings.py, memberships.py, admin.py, seed.py).",
+    "All admin endpoints correctly use get_current_admin Depends → consistent 401/403 behavior verified.",
+    "write_audit() called on every sensitive mutation (booking.update, wallet.adjust, barber.* x3, service.* x3, broadcast.send, role.change) — coverage is complete.",
+    "Admin role check allows {admin, owner, manager}; only admin/owner can grant admin/owner role — good privilege separation.",
+    "MongoDB _id consistently projected out with {\"_id\": 0}. Async/await used everywhere. Env vars from os.environ.",
+    "POST /api/admin/customers/{id}/wallet-adjust correctly rejects negative balance with 400 and creates wallet_transactions row of type 'admin_adjust' + notification to user — solid UX.",
+    "Reports endpoint runs 30 sequential aggregation loops in Python (for i in range(30): aggregate)... could be merged into one $group by date for performance once dataset grows. Acceptable for MVP."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_admin.py (created — 20 admin endpoint tests with audit-trail verification)"
+  ],
+  "success_rate": {"backend": "100% (20/20 admin tests passing)", "frontend": "~90% (login → overview → all 10 admin pages render and core actions verified; 2 minor UI defects noted)"},
+  "seed_data_creation": "Tests created TEST_-prefixed bookings, barbers, services, customers, broadcasts, and role-change audit entries against the live preview DB. Admin user admin@bbs.com is auto-seeded by server.py on startup.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Admin module is functionally complete. Two small UX issues for main agent to address: (1) duplicate admin-nav-* testID in AdminShell DOM; (2) Staff page does not refetch after promote success. Backend admin endpoints all pass with audit-trail verification. Customer flow regression at '/' still loads welcome — not retested deeply per request note.",
+  "rca_of_issue": "Staff promote UI shows promote success toast (UI flow proceeds) and backend audit confirms role.change written, but the staff-table component's data source (likely a useState set on initial mount) is not invalidated/refetched after the mutation. Fix: in /app/frontend/app/admin/staff.tsx the promote() onPress handler should re-call the loader (GET /api/admin/staff) on success."
+}
