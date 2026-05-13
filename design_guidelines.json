@@ -1,0 +1,129 @@
+{
+  "theme": "Dark",
+  "archetype": "5 (Jewel & Luxury - Classic Luxury Variant)",
+  "vibe": "Premium, masculine, fast, intelligent, minimal, luxurious, frictionless. Feels like a combination of Uber, Apple Wallet, and Equinox.",
+  "colors": {
+    "background": {
+      "base": "#050505",
+      "elevated": "#121212",
+      "floating": "#1C1C1C",
+      "overlay": "rgba(0, 0, 0, 0.6)"
+    },
+    "text": {
+      "primary": "#FFFFFF",
+      "secondary": "#8A8A8E",
+      "tertiary": "#636366",
+      "inverse": "#000000"
+    },
+    "brand": {
+      "gold_primary": "#D4AF37",
+      "gold_light": "#FCF6BA",
+      "gold_dark": "#B38728",
+      "gold_gradient": "linear-gradient(135deg, #BF953F 0%, #FCF6BA 50%, #B38728 100%)"
+    },
+    "status": {
+      "success": "#32D74B",
+      "warning": "#FFD60A",
+      "error": "#FF453A",
+      "radar_active": "rgba(212, 175, 55, 0.2)"
+    },
+    "borders": {
+      "subtle": "rgba(255, 255, 255, 0.08)",
+      "gold": "rgba(212, 175, 55, 0.3)",
+      "focus": "#D4AF37"
+    }
+  },
+  "typography": {
+    "fonts": {
+      "headings": "'Cabinet Grotesk', 'Outfit', sans-serif",
+      "body": "'Manrope', 'Satoshi', sans-serif",
+      "mono": "'JetBrains Mono', monospace"
+    },
+    "scale": {
+      "h1": "text-4xl tracking-tighter font-medium leading-none",
+      "h2": "text-2xl tracking-tight font-medium",
+      "h3": "text-xl tracking-tight font-medium",
+      "h4": "text-lg font-medium",
+      "body": "text-base leading-relaxed font-normal",
+      "small": "text-sm text-secondary font-normal",
+      "overline": "text-[10px] uppercase tracking-[0.2em] text-secondary font-bold"
+    }
+  },
+  "spacing_and_layout": {
+    "container": "px-6 py-8",
+    "bento_gaps": "gap-4 md:gap-6",
+    "radius": {
+      "card": "rounded-2xl",
+      "button": "rounded-full",
+      "sheet": "rounded-t-3xl",
+      "badge": "rounded-md"
+    },
+    "surface_styles": {
+      "wallet_card": "bg-gradient-to-br from-[#1A1A1A] to-[#0A0A0A] border border-white/10 shadow-2xl relative overflow-hidden",
+      "glass_header": "bg-black/60 backdrop-blur-xl border-b border-white/5",
+      "action_sheet": "bg-[#121212] border-t border-white/10 shadow-[0_-8px_40px_rgba(0,0,0,0.5)]"
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-[#D4AF37] text-black font-semibold rounded-full px-6 py-4 transition-transform active:scale-95 hover:bg-[#E5C158]",
+      "secondary": "bg-[#1C1C1C] text-white border border-white/10 rounded-full px-6 py-4 active:scale-95",
+      "outline": "bg-transparent text-[#D4AF37] border border-[#D4AF37] rounded-full px-6 py-4"
+    },
+    "inputs": {
+      "text": "bg-[#121212] border border-white/10 text-white rounded-xl px-4 py-4 focus:border-[#D4AF37] focus:ring-1 focus:ring-[#D4AF37] transition-all",
+      "otp": "bg-[#1C1C1C] border border-white/10 text-white text-center text-2xl rounded-xl h-16 w-14 focus:border-[#D4AF37]"
+    },
+    "cards": {
+      "membership_gold": "bg-[linear-gradient(135deg,#BF953F_0%,#FCF6BA_50%,#B38728_100%)] text-black rounded-2xl p-6 shadow-[0_4px_20px_rgba(212,175,55,0.2)]",
+      "membership_executive": "bg-black border border-white/20 text-white rounded-2xl p-6 relative overflow-hidden before:absolute before:inset-0 before:bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.1)_0%,transparent_70%)]",
+      "appointment": "bg-[#121212] border border-white/5 rounded-2xl p-5 flex items-center justify-between"
+    },
+    "navigation": {
+      "bottom_tab": "fixed bottom-0 left-0 right-0 h-24 bg-black/80 backdrop-blur-2xl border-t border-white/5 flex justify-around items-center pb-6 pt-2 z-50"
+    },
+    "special": {
+      "barber_radar": "relative w-full aspect-square flex items-center justify-center. Use concentric animated border rings (border-[#D4AF37]/20) pulsating outward to mimic a high-end watch face or sonar. Active barbers appear as elegant avatar nodes on the rings.",
+      "qr_code": "bg-white p-4 rounded-xl shadow-lg border border-white/10"
+    }
+  },
+  "motion_and_interactions": {
+    "page_transition": "Fade in with subtle slide-up (transform: translateY(10px) -> 0, opacity 0 -> 1)",
+    "sheet_open": "Slide up from bottom with spring physics (damping: 25, stiffness: 200)",
+    "radar_pulse": "Continuous scale 1 -> 1.5, opacity 0.8 -> 0 over 3 seconds",
+    "wallet_tap": "Scale down slightly (scale: 0.98) on press, haptic feedback simulation"
+  },
+  "media": {
+    "images": {
+      "onboarding_bg": {
+        "url": "https://images.unsplash.com/photo-1628852527238-dbfa36c9d6b1?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Njd8MHwxfHNlYXJjaHwxfHxsdXh1cnklMjBkYXJrJTIwYmFyYmVyc2hvcCUyMGludGVyaW9yfGVufDB8fHx8MTc3ODY5NjM5NHww&ixlib=rb-4.1.0&q=85",
+        "description": "High-end luxury dark barbershop interior for splash/onboarding backdrop",
+        "usage": "Use with an aggressive overlay bg-black/70 to ensure text legibility."
+      },
+      "barber_avatar_1": {
+        "url": "https://images.unsplash.com/photo-1595790753283-3c164baddb72?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzl8MHwxfHNlYXJjaHwyfHxoYW5kc29tZSUyMG1hbiUyMG1vZGVybiUyMGhhaXJjdXQlMjBwb3J0cmFpdCUyMGRhcmt8ZW58MHx8fHwxNzc4Njk2Mzk0fDA&ixlib=rb-4.1.0&q=85",
+        "description": "Premium modern portrait of a man in black suit",
+        "usage": "Use for barber profiles and radar nodes."
+      }
+    },
+    "icons": {
+      "library": "lucide-react",
+      "style": "Use stroke-width 1.5 for a sharp, refined, premium look."
+    }
+  },
+  "accessibility": {
+    "contrast": "Ensure gold text on black background meets 4.5:1 ratio. If using dark gold (#B38728), increase lightness for text applications.",
+    "touch_targets": "Minimum 48x48px for all interactive elements (especially bottom tabs and top header actions).",
+    "testing": "All interactive elements MUST include data-testid attributes (e.g., data-testid='wallet-pay-button', data-testid='book-appointment-cta')."
+  },
+  "instructions_to_main_agent": [
+    "1. HYBRID APP ARCHITECTURE: Even though this is described as a React Native app, build it as a mobile-first progressive web application using React + Tailwind + Shadcn that perfectly mimics native iOS/Android behavior (bottom navigation, safe area padding, gesture-like sheets).",
+    "2. THEME ENFORCEMENT: Pure dark mode only. Do not build a light mode. Use #050505 as the root background.",
+    "3. NAVIGATION: Implement a fixed bottom navigation bar (Home, Wallet, Book, Profile) with backdrop-blur. The header should be dynamic based on scroll.",
+    "4. WALLET EXPERIENCE: The Wallet screen must feel like Apple Wallet. Use horizontal scrolling or overlapping vertical cards for the Membership Tiers. Render the current balance aggressively large (e.g., text-5xl).",
+    "5. RADAR UI: Build the 'Barber Availability Radar' on the home dashboard using absolute positioning and CSS animations for pulsating rings, keeping it highly minimal.",
+    "6. BARBER MODE: Implement a subtle toggle in the profile or header to switch into 'Barber Dashboard'. When active, shift the accent color slightly (e.g., from Gold to a cool Slate or stark White) to indicate staff mode, showing queue and earnings.",
+    "7. COMPONENTS: Use Shadcn highly customized. Strip out any 'Vercel-like' default styling (soft gray borders) and replace with stark white/10 borders or subtle gold accents.",
+    "8. NO CHEAP AESTHETICS: Do not use standard salon imagery (scissors, combs) as generic clip art. Rely on typography, grid structures, and negative space to convey luxury."
+  ]
+}
