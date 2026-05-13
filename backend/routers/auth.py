@@ -11,6 +11,8 @@ from core.db import db, now_utc, make_id, gen_otp, gen_referral_code
 from core.email import email_sender
 from core.security import create_jwt, get_current_user
 from core.serializers import serialize_user
+from core.events import Event
+from core.notify import notify
 
 router = APIRouter()
 
@@ -95,15 +97,7 @@ async def verify_otp(payload: OTPVerifyIn):
         }
         await db.users.insert_one(user.copy())
         user = await db.users.find_one({"id": user["id"]}, {"_id": 0})
-        await db.notifications.insert_one({
-            "id": make_id(),
-            "user_id": user["id"],
-            "title": "Welcome to The Barbershop Inc.",
-            "body": "Your premium grooming membership ecosystem is ready.",
-            "type": "welcome",
-            "read": False,
-            "created_at": now_utc(),
-        })
+        await notify(Event.WELCOME, user["id"], channels=("inapp",))
     else:
         await db.users.update_one({"id": user["id"]}, {"$set": {"last_login": now_utc()}})
 

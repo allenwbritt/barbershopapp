@@ -4,6 +4,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from core.db import db, now_utc, make_id
+from core.events import Event
+from core.notify import notify, maybe_notify_wallet_low
 from core.plans import MEMBERSHIP_PLANS
 from core.security import get_current_user
 from core.serializers import serialize_user
@@ -27,6 +29,7 @@ async def subscribe_membership(payload: MembershipSubscribeIn, user=Depends(get_
         raise HTTPException(status_code=404, detail="Tier not found")
     if user.get("wallet_balance_cents", 0) < plan["monthly_cents"]:
         raise HTTPException(status_code=402, detail="Insufficient wallet balance")
+    previous_balance = user.get("wallet_balance_cents", 0)
     await db.users.update_one(
         {"id": user["id"]},
         {
@@ -45,14 +48,8 @@ async def subscribe_membership(payload: MembershipSubscribeIn, user=Depends(get_
         "created_at": now_utc(),
         "completed_at": now_utc(),
     })
-    await db.notifications.insert_one({
-        "id": make_id(),
-        "user_id": user["id"],
-        "title": f"Welcome, {payload.tier} member",
-        "body": "Your membership is active. Enjoy your perks.",
-        "type": "membership",
-        "read": False,
-        "created_at": now_utc(),
-    })
+    await notify(Event.MEMBERSHIP_UPDATED, user["id"], {"tier": payload.tier})
+    new_balance = previous_balance - plan["monthly_cents"]
+    await maybe_notify_wallet_low(user["id"], new_balance, previous_balance)
     updated = await db.users.find_one({"id": user["id"]}, {"_id": 0})
     return serialize_user(updated)

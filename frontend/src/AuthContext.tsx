@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import React, { createContext, useContext, useCallback, useEffect, useState } from "react";
 import { api, tokenStore } from "./api";
+import { usePushRegistration } from "./usePushRegistration";
 
 export type User = {
   id: string;
@@ -29,6 +30,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const { register } = usePushRegistration(false);
 
   const bootstrap = useCallback(async () => {
     try {
@@ -49,6 +51,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     bootstrap();
   }, [bootstrap]);
+
+  // Once we have an authenticated user, attempt to register the push device.
+  // Hook is silent + idempotent; safe on web (no-op) and on permission denial.
+  useEffect(() => {
+    if (user) {
+      register();
+    }
+  }, [user, register]);
 
   const signIn = async (token: string, u: User) => {
     await tokenStore.set(token);

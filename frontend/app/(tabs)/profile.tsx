@@ -105,6 +105,7 @@ export default function Profile() {
       <View style={styles.menuList}>
         <MenuItem icon="ribbon-outline" label="Memberships" onPress={() => router.push("/memberships")} testID="menu-memberships" />
         <MenuItem icon="notifications-outline" label="Notifications" onPress={() => router.push("/notifications")} testID="menu-notifications" />
+        <MenuItem icon="options-outline" label="Notification settings" onPress={() => router.push("/notification-preferences")} testID="menu-notif-prefs" />
         <MenuItem icon="briefcase-outline" label="Barber dashboard" onPress={() => router.push("/barber-mode")} testID="menu-barber" />
         <MenuItem
           icon="share-outline"

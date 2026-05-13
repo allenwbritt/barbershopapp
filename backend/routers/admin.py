@@ -9,6 +9,8 @@ from core.db import db, now_utc, make_id, utc_iso
 from core.plans import MEMBERSHIP_PLANS
 from core.security import get_current_admin, write_audit, ADMIN_ROLES
 from core.serializers import serialize_user, serialize_booking
+from core.events import Event
+from core.notify import notify, maybe_notify_wallet_low
 
 router = APIRouter(prefix="/admin")
 
@@ -145,6 +147,10 @@ async def update_booking(booking_id: str, payload: dict, admin=Depends(get_curre
         raise HTTPException(status_code=404, detail="Not found")
     await write_audit(admin, "booking.update", "booking", booking_id, update)
     b = await db.bookings.find_one({"id": booking_id}, {"_id": 0})
+    if update.get("status") == "cancelled":
+        await notify(Event.BOOKING_CANCELLED, b["user_id"], {
+            "service": b["service_name"], "barber": b["barber_name"], "booking_id": booking_id,
+        })
     return serialize_booking(b)
 
 
@@ -178,6 +184,7 @@ async def wallet_adjust(user_id: str, payload: WalletAdjustIn, admin=Depends(get
     new_balance = (u.get("wallet_balance_cents", 0) or 0) + payload.delta_cents
     if new_balance < 0:
         raise HTTPException(status_code=400, detail="Adjustment would result in negative balance")
+    previous_balance = u.get("wallet_balance_cents", 0) or 0
     await db.users.update_one({"id": user_id}, {"$inc": {"wallet_balance_cents": payload.delta_cents}})
     await db.wallet_transactions.insert_one({
         "id": make_id(), "user_id": user_id, "type": "admin_adjust",
@@ -188,12 +195,10 @@ async def wallet_adjust(user_id: str, payload: WalletAdjustIn, admin=Depends(get
     await write_audit(admin, "wallet.adjust", "user", user_id, {
         "delta_cents": payload.delta_cents, "reason": payload.reason, "new_balance_cents": new_balance,
     })
-    await db.notifications.insert_one({
-        "id": make_id(), "user_id": user_id,
-        "title": "Wallet adjusted by team",
-        "body": f"{'Credited' if payload.delta_cents > 0 else 'Debited'} ${abs(payload.delta_cents)/100:.2f}. Reason: {payload.reason}",
-        "type": "wallet", "read": False, "created_at": now_utc(),
+    await notify(Event.WALLET_ADJUSTED, user_id, {
+        "delta_cents": payload.delta_cents, "reason": payload.reason,
     })
+    await maybe_notify_wallet_low(user_id, new_balance, previous_balance)
     return {"balance_cents": new_balance}
 
 
@@ -360,3 +365,51 @@ async def audit_log(admin=Depends(get_current_admin), limit: int = 200):
         if isinstance(it.get("created_at"), datetime):
             it["created_at"] = utc_iso(it["created_at"])
     return items
+
+
+@router.post("/bookings/{booking_id}/notify-ready")
+async def notify_ready(booking_id: str, admin=Depends(get_current_admin)):
+    """Tell the customer their barber is ready."""
+    b = await db.bookings.find_one({"id": booking_id}, {"_id": 0})
+    if not b:
+        raise HTTPException(status_code=404, detail="Not found")
+    res = await notify(Event.BARBER_READY, b["user_id"], {"barber": b["barber_name"], "booking_id": booking_id})
+    return {"ok": True, **res}
+
+
+@router.post("/bookings/{booking_id}/send-reminder")
+async def send_reminder(booking_id: str, admin=Depends(get_current_admin)):
+    """Manually trigger an appointment reminder (scheduler integration is future)."""
+    b = await db.bookings.find_one({"id": booking_id}, {"_id": 0})
+    if not b:
+        raise HTTPException(status_code=404, detail="Not found")
+    res = await notify(Event.APPOINTMENT_REMINDER, b["user_id"], {
+        "service": b["service_name"], "barber": b["barber_name"], "booking_id": booking_id,
+    })
+    return {"ok": True, **res}
+
+
+class ReferralAwardIn(BaseModel):
+    user_id: str
+    amount_cents: int = 500
+    referee: str = "a friend"
+
+
+@router.post("/referrals/award")
+async def award_referral(payload: ReferralAwardIn, admin=Depends(get_current_admin)):
+    u = await db.users.find_one({"id": payload.user_id}, {"_id": 0})
+    if not u:
+        raise HTTPException(status_code=404, detail="User not found")
+    await db.users.update_one(
+        {"id": payload.user_id},
+        {"$inc": {"wallet_balance_cents": payload.amount_cents, "loyalty_points": payload.amount_cents // 10}},
+    )
+    await db.wallet_transactions.insert_one({
+        "id": make_id(), "user_id": payload.user_id, "type": "referral",
+        "amount_cents": payload.amount_cents, "bonus_cents": 0, "status": "completed",
+        "description": f"Referral reward ({payload.referee})",
+        "created_at": now_utc(), "completed_at": now_utc(),
+    })
+    await write_audit(admin, "referral.award", "user", payload.user_id, {"amount_cents": payload.amount_cents, "referee": payload.referee})
+    await notify(Event.REFERRAL_REWARD, payload.user_id, {"amount": payload.amount_cents, "referee": payload.referee})
+    return {"ok": True}

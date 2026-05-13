@@ -54,7 +54,9 @@ export default function Notifications() {
           <Ionicons name="chevron-back" size={26} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Notifications</Text>
-        <View style={{ width: 26 }} />
+        <TouchableOpacity onPress={() => router.push("/notification-preferences")} hitSlop={12} testID="open-notif-prefs">
+          <Ionicons name="settings-outline" size={22} color={colors.text} />
+        </TouchableOpacity>
       </View>
 
       {items.length === 0 ? (

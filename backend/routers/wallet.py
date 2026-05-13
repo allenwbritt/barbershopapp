@@ -7,6 +7,8 @@ import stripe
 
 from core.config import STRIPE_API_KEY, DEV_MODE, PUBLIC_BACKEND_URL
 from core.db import db, now_utc, make_id, utc_iso
+from core.events import Event
+from core.notify import notify, maybe_notify_wallet_low
 from core.plans import RELOAD_BONUSES
 from core.security import get_current_user
 
@@ -110,15 +112,7 @@ async def wallet_topup_verify(payload: TopUpConfirmIn, user=Depends(get_current_
             {"stripe_session_id": payload.session_id},
             {"$set": {"status": "completed", "type": "topup", "completed_at": now_utc()}},
         )
-        await db.notifications.insert_one({
-            "id": make_id(),
-            "user_id": user["id"],
-            "title": "Wallet topped up",
-            "body": f"${amount/100:.2f} added" + (f" + ${bonus/100:.2f} bonus" if bonus else ""),
-            "type": "wallet",
-            "read": False,
-            "created_at": now_utc(),
-        })
+        await notify(Event.WALLET_RELOAD, user["id"], {"amount": amount, "bonus": bonus})
         updated = await db.users.find_one({"id": user["id"]}, {"_id": 0})
         return {"status": "completed", "balance_cents": updated["wallet_balance_cents"], "credited_cents": credit}
 
@@ -147,14 +141,6 @@ async def wallet_topup_simulate(payload: TopUpIn, user=Depends(get_current_user)
         "created_at": now_utc(),
         "completed_at": now_utc(),
     })
-    await db.notifications.insert_one({
-        "id": make_id(),
-        "user_id": user["id"],
-        "title": "Wallet topped up",
-        "body": f"${payload.amount_cents/100:.2f} added" + (f" + ${bonus/100:.2f} bonus" if bonus else ""),
-        "type": "wallet",
-        "read": False,
-        "created_at": now_utc(),
-    })
+    await notify(Event.WALLET_RELOAD, user["id"], {"amount": payload.amount_cents, "bonus": bonus})
     updated = await db.users.find_one({"id": user["id"]}, {"_id": 0})
     return {"status": "completed", "balance_cents": updated["wallet_balance_cents"], "credited_cents": credit}

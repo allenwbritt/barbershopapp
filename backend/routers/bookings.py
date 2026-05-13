@@ -4,6 +4,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from core.db import db, now_utc, make_id, gen_referral_code
+from core.events import Event
+from core.notify import notify
 from core.security import get_current_user
 from core.serializers import serialize_booking
 
@@ -47,14 +49,11 @@ async def create_booking(payload: BookingCreateIn, user=Depends(get_current_user
         "created_at": now_utc(),
     }
     await db.bookings.insert_one(booking.copy())
-    await db.notifications.insert_one({
-        "id": make_id(),
-        "user_id": user["id"],
-        "title": "Appointment confirmed",
-        "body": f"{service['name']} with {barber['name']}",
-        "type": "booking",
-        "read": False,
-        "created_at": now_utc(),
+    await notify(Event.BOOKING_CONFIRMED, user["id"], {
+        "service": service["name"],
+        "barber": barber["name"],
+        "slot": slot_dt.isoformat(),
+        "booking_id": booking["id"],
     })
     return serialize_booking(booking)
 
@@ -75,10 +74,13 @@ async def get_booking(booking_id: str, user=Depends(get_current_user)):
 
 @router.post("/bookings/{booking_id}/cancel")
 async def cancel_booking(booking_id: str, user=Depends(get_current_user)):
-    res = await db.bookings.update_one(
-        {"id": booking_id, "user_id": user["id"], "status": "confirmed"},
-        {"$set": {"status": "cancelled"}},
-    )
-    if res.matched_count == 0:
+    b = await db.bookings.find_one({"id": booking_id, "user_id": user["id"], "status": "confirmed"}, {"_id": 0})
+    if not b:
         raise HTTPException(status_code=404, detail="Booking not found or already cancelled")
+    await db.bookings.update_one({"id": booking_id}, {"$set": {"status": "cancelled"}})
+    await notify(Event.BOOKING_CANCELLED, user["id"], {
+        "service": b["service_name"],
+        "barber": b["barber_name"],
+        "booking_id": booking_id,
+    })
     return {"status": "cancelled"}

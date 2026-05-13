@@ -26,6 +26,7 @@ from routers import (
     checkins,
     memberships,
     notifications,
+    push,
     services,
     wallet,
 )
@@ -43,7 +44,7 @@ async def root():
     return {"service": "barbershop-inc", "status": "ok"}
 
 
-for r in (auth, barbers, services, wallet, bookings, checkins, memberships, notifications, admin):
+for r in (auth, barbers, services, wallet, bookings, checkins, memberships, notifications, push, admin):
     api.include_router(r.router)
 
 app.include_router(api)

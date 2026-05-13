@@ -17,3 +17,10 @@ RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
 SENDGRID_API_KEY = os.environ.get("SENDGRID_API_KEY", "")
 EMAIL_FROM = os.environ.get("EMAIL_FROM", "no-reply@thebarbershopinc.com")
 PUBLIC_BACKEND_URL = os.environ.get("EXPO_PUBLIC_BACKEND_URL", "")
+
+# Push notifications
+PUSH_PROVIDER = os.environ.get("PUSH_PROVIDER", "dev").lower()
+FIREBASE_CREDENTIALS_PATH = os.environ.get("FIREBASE_CREDENTIALS_PATH", "")
+
+# Wallet low-balance threshold in cents (2000 = $20)
+WALLET_LOW_THRESHOLD_CENTS = int(os.environ.get("WALLET_LOW_THRESHOLD_CENTS", "2000"))
