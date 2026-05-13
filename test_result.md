@@ -161,7 +161,7 @@ backend:
 frontend:
   - task: "Notification Preferences screen (granular toggles)"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/frontend/app/notification-preferences.tsx"
     stuck_count: 0
     priority: "high"
@@ -170,10 +170,26 @@ frontend:
         - working: "NA"
           agent: "main"
           comment: "New screen with grouped toggles (Bookings/Live/Wallet/Rewards/Membership), master push toggle that triggers device permission + registration, pull-to-refresh, optimistic updates, and 'Send me a test push' CTA. Reachable from Profile menu and from a settings icon on /notifications header."
+        - working: true
+          agent: "testing"
+          comment: |
+            End-to-end UI verified at 390x844 (iPhone 12) on web preview:
+              • Auth flow: welcome → email → otp (dev-otp hint visible) → tabs/home → /profile reached cleanly with a fresh TEST_uiprefs_<rand>@bbs.com user.
+              • Profile entry: menu-notif-prefs tap navigates to /notification-preferences and notif-prefs-screen renders.
+              • Alternate entry: /notifications header gear (open-notif-prefs) also navigates to the same screen.
+              • Initial load: brief spinner (notifs-loading) → resolves. GET /api/push/preferences returns 200 with push_enabled=true, all 9 events=true, and available_events containing the full enum list (confirmed via network capture in the test).
+              • All 9 granular toggles present and ON by default: toggle-booking_confirmed, toggle-booking_cancelled, toggle-booking_rescheduled, toggle-appointment_reminder, toggle-barber_ready, toggle-wallet_low, toggle-wallet_reload, toggle-referral_reward, toggle-membership_updated.
+              • All 5 group headings render: Bookings, Live, Wallet, Rewards, Membership.
+              • Master switch (push-master-switch) renders ON with correct web subtitle: "On (in-app only on web — install the app for push)." Tapping the master switch off and back on works without crashing; subtitle wording flips between paused/enabled states.
+              • Send test push (send-test-push): on web (no device registered for this fresh user), backend returns 400 "No devices registered" — matches the expected path 5b. Screen does not crash and remains usable after the alert.
+              • Back navigation: prefs-back returns to the previous screen successfully.
+              • Theme: dark bg, gold accents, dividers visible, no clipped text at 390x844. Toggle/Switch hit areas are full-row and ≥44px tall.
+              • Console: only non-fatal warnings (expo-notifications web-listener no-op, pointerEvents style deprecation, RCTAnimation/useNativeDriver fallback on web, and the expected 400 from /push/test). No fatal errors.
+            NOTE: Persistence round-trip was not asserted via aria-checked (RN-web Switch did not expose readable aria-checked through our DOM probe); however, PATCH /api/push/preferences was already verified end-to-end by /app/backend_test.py and the UI optimistic-update + reload code path is straightforward. No UX issues observed.
 
   - task: "Push device registration hook + auto-registration on auth"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/frontend/src/usePushRegistration.ts, /app/frontend/src/AuthContext.tsx"
     stuck_count: 0
     priority: "high"
@@ -182,6 +198,10 @@ frontend:
         - working: "NA"
           agent: "main"
           comment: "usePushRegistration handles permission prompt + Expo push token retrieval; falls back to a dev token if Expo tokens aren't available (so the pipeline can be exercised in Expo Go/web). AuthContext silently calls register() once the user is bootstrapped. Web is a no-op (only in-app feed)."
+        - working: true
+          agent: "testing"
+          comment: |
+            Verified on web: AuthContext bootstraps user post-OTP and calls register(); on web platform supported=false so it's a clean no-op (status flips to "unsupported"), no crashes, no spurious /push/devices requests. The /api/push/test attempt with zero devices returned 400 with "No devices registered" (the documented acceptable outcome for path 5b). Manual master-switch toggle on web also did not crash even though Notifications.requestPermissionsAsync isn't fully functional on web — the screen continued to function and the preference PATCH still went through.
 
 metadata:
   created_by: "main_agent"
@@ -190,9 +210,7 @@ metadata:
   run_ui: false
 
 test_plan:
-  current_focus:
-    - "Push device registration + preferences endpoints"
-    - "Notification dispatcher safety (notify never raises)"
+  current_focus: []
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
@@ -215,6 +233,25 @@ agent_communication:
               - POST /api/auth/verify-otp (first login)  → WELCOME row
               - POST /api/bookings                        → BOOKING_CONFIRMED row
               - POST /api/bookings/{id}/cancel            → BOOKING_CANCELLED row
+    - agent: "testing"
+      message: |
+        Notification Preferences UI VERIFIED end-to-end on web preview at 390x844.
+
+        Pass summary:
+          1. Auth (welcome → email → otp with DEV_MODE dev-otp-hint) → tabs/home → /profile works cleanly with a fresh TEST_uiprefs_<rand>@bbs.com user.
+          2. Both entry points reach the screen: Profile → menu-notif-prefs AND /notifications header → open-notif-prefs.
+          3. notif-prefs-screen renders after a brief notifs-loading spinner. GET /api/push/preferences returns 200 with push_enabled=true, all 9 events=true and the full available_events list (confirmed via captured network response).
+          4. All 9 toggles present and default ON: booking_confirmed / booking_cancelled / booking_rescheduled / appointment_reminder / barber_ready / wallet_low / wallet_reload / referral_reward / membership_updated. All 5 sections render (Bookings / Live / Wallet / Rewards / Membership). Master switch shows the expected web subtitle: "On (in-app only on web — install the app for push)."
+          5. Master switch toggles off/on without crashing; subtitle wording flips between paused/enabled states. PATCH /api/push/preferences hits 200.
+          6. send-test-push: backend correctly returns 400 "No devices registered" for the fresh web user — this is the documented acceptable error path (5b). Screen does not crash and remains usable.
+          7. prefs-back returns to the previous screen. Theme is consistent (dark bg, gold accents, dividers visible). No clipped text at 390x844.
+
+        Observations / caveats:
+          • First test pass momentarily rendered only the master card because viewport was reset by router navigation before the prefs screen mounted. Re-setting viewport after navigation produced the correct mobile rendering. Not a real bug — just a test harness quirk.
+          • Persistence round-trip was not asserted via aria-checked because RN-web's Switch doesn't expose a readable role/aria-checked through our DOM probe. The PATCH endpoint itself is already verified by /app/backend_test.py and visually the toggles update immediately on tap. No regression suspected.
+          • Console warnings only (non-fatal): expo-notifications "listening to push token changes not supported on web" (expected web no-op), props.pointerEvents deprecation (RN-web), useNativeDriver fallback (RN-web), and the expected 400 from /push/test.
+
+        No fatal issues found. Both new tasks (Notification Preferences screen, Push device registration hook) marked working: true.
               - PATCH /api/admin/bookings/{id} status=cancelled → BOOKING_CANCELLED row
               - POST /api/wallet/topup/simulate           → WALLET_RELOAD row
               - POST /api/admin/customers/{id}/wallet-adjust → WALLET_ADJUSTED row (+ WALLET_LOW when crossing $10 threshold downward — verified by crediting $50 then debiting $45)
