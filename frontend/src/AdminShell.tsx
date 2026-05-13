@@ -65,7 +65,7 @@ export function AdminShell({ title, children }: { title: string; children: React
               key={item.key}
               style={[styles.navItem, active && styles.navItemActive]}
               onPress={() => router.push(item.path as any)}
-              testID={`admin-nav-${item.key}`}
+              testID={`admin-side-${item.key}`}
             >
               <Ionicons name={item.icon} size={18} color={active ? colors.gold : colors.textSecondary} />
               <Text style={[styles.navLabel, active && { color: colors.gold }]}>{item.label}</Text>

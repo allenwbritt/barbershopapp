@@ -1,52 +1,66 @@
-# The Barbershop Inc. — Product Requirements (MVP)
+# The Barbershop Inc. — Product Requirements
 
 ## Vision
-A premium, masculine, frictionless "operating system" mobile app for The Barbershop Inc. — a luxury barbershop brand. Inspired by Uber, Apple Wallet, Starbucks Rewards, Equinox, Tesla and Cash App. Designed for hardworking men 25–45 who value image and routine.
+A premium, masculine, frictionless "operating system" for The Barbershop Inc. — a luxury barbershop brand. Inspired by Uber, Apple Wallet, Starbucks Rewards, Equinox, Tesla, Cash App. Designed for hardworking men 25–45.
 
-## Tech Stack (MVP, this session)
+## Stack
 - **Mobile**: Expo SDK 54, React Native, Expo Router (file-based)
+- **Admin**: Same Expo app, web target only, routes under `/admin/*` (web responsive sidebar)
 - **Backend**: FastAPI + MongoDB (Motor)
-- **Auth**: Email OTP (6-digit) + JWT (HS256, 30-day)
+- **Auth**: Email OTP (6-digit) + JWT (HS256, 30-day) + role-based access (`customer`, `barber`, `manager`, `admin`, `owner`)
 - **Payments**: Stripe Checkout (test mode) for wallet top-ups
-- **Storage**: SecureStore (mobile) / localStorage (web)
-- **Design**: Gold-on-black luxury theme per `/app/design_guidelines.json`
+- **Design**: Gold-on-black luxury theme (`/app/design_guidelines.json`)
 
-## Implemented MVP Features
-1. **Welcome / Onboarding** — premium hero with masthead, Get Started CTA.
-2. **Email OTP Auth** — send OTP, verify, JWT issuance, auto-create user.
-   - DEV MODE: dev_otp returned in response & shown to tester. MOCKED email send.
-3. **Home Dashboard** — greeting, wallet glance, membership glance, next-appointment QR card, **Barber Availability Radar** (animated pulse rings + status legend), quick actions, barber roster.
-4. **Wallet** — Apple-Wallet-styled balance hero, reload tiles with bonuses (+$10 on $100, +$35 on $250, +$100 on $500), Stripe Checkout via expo-web-browser, demo (no-card) reload, transaction history.
-5. **Booking** — service → barber → day → time slot → confirm in <30 seconds.
-6. **Appointment Detail** — full info + **QR check-in code** (native QR + 7-char fallback), check-in button, cancel.
-7. **Memberships** — 4 tiers (Gentleman $49, Executive $99, Black Tie $199, Founders Club $499). Gradient tier cards. Wallet-pay subscription.
-8. **Profile** — avatar with initials, tier badge, stats (visits/points/wallet), referral code copy, history, sign out.
-9. **Notifications** — feed with unread badge on home, mark-as-read.
-10. **Barber Dashboard** — accessible from profile/home. Shows barber identity, earnings today, walk-in queue, today's schedule.
+## Iteration 1 (Customer + Barber view)
+1. Welcome / Email OTP / JWT auth
+2. Home dashboard with animated Barber Availability Radar, wallet/membership glance, next-appointment QR
+3. Wallet with reload bonuses ($100→$110, $250→$285, $500→$600), Stripe Checkout + Demo simulate
+4. Booking flow (service → barber → day → time → confirm)
+5. Appointment + QR check-in code
+6. 4-tier Memberships (Gentleman $49, Executive $99, Black Tie $199, Founders Club $499)
+7. Profile, Notifications feed, Barber dashboard mode
 
-## Backend APIs (`/api` prefix)
-- `POST /auth/send-otp`, `POST /auth/verify-otp`
-- `GET /me`, `PATCH /me`
-- `GET /barbers`, `GET /barbers/{id}`, `GET /services`
-- `GET /wallet`, `POST /wallet/topup`, `POST /wallet/topup/verify`, `POST /wallet/topup/simulate` (dev only)
-- `GET /bookings`, `POST /bookings`, `GET /bookings/{id}`, `POST /bookings/{id}/cancel`, `POST /bookings/checkin`
-- `GET /memberships`, `POST /memberships/subscribe`
-- `GET /notifications`, `POST /notifications/{id}/read`
-- `GET /barber/dashboard`
+## Iteration 2 (Admin Web Dashboard — current)
+Available at `/admin/*` on the web target. Sidebar nav on desktop, chip nav on mobile.
+
+### Admin Auth
+- Same Email OTP flow; backend checks role ∈ {admin, owner, manager}
+- Default admin seeded: `admin@bbs.com` (change via ADMIN_EMAIL env)
+- After OTP, admin users auto-route to `/admin`; non-admins blocked.
+
+### Admin Screens
+1. **Overview** — KPIs (customers, members, today bookings, today revenue, MRR, ARR, wallet float, month revenue) + 7-day revenue bar chart + membership tier breakdown.
+2. **Bookings** — filter by status, change status (check-in / complete / cancel) with audit.
+3. **Customers** — search by email/name, view, **wallet-adjust modal** (delta + required reason → audit).
+4. **Barbers** — full CRUD with availability status, walk-in toggle, rating, specialties.
+5. **Services** — full CRUD with pricing in USD, duration, description.
+6. **Memberships** — list of active subscribers + MRR / ARR / ARPU KPIs and per-tier breakdown.
+7. **Wallet activity** — all transactions with user attribution.
+8. **Broadcast** — send notification to all/members/non-members with live preview.
+9. **Reports** — 30-day revenue line chart, 30-day bookings bar chart, top barbers, tier breakdown.
+10. **Staff & roles** — promote any signed-up user to manager; change role inline; admin/owner only can grant admin/owner.
+11. **Audit log** — every sensitive action logged with admin email, action, target, details, timestamp.
+
+### Audit-tracked actions
+`booking.update`, `wallet.adjust`, `barber.create/update/delete`, `service.create/update/delete`, `broadcast.send`, `role.change`
 
 ## MOCKED / Dev-only
-- **Email sending is MOCKED** (logs OTP + returns it in response when DEV_MODE=true). For production: integrate Resend or SendGrid.
-- **Demo wallet reload** (`/wallet/topup/simulate`) credits without payment; remove in prod.
-- **Push notifications**: in-app feed only. Backend triggers ready; integrate Firebase later for native push.
+- 📧 **Email OTP send** — MOCKED. OTP returned in API response as `dev_otp`. Swap to Resend/SendGrid for prod.
+- 💳 **Stripe API key** — placeholder `sk_test_emergent`. Replace with real Stripe test key.
+- 🔔 **Push notifications** — in-app feed only. Firebase wiring deferred.
+- ⚡ `/api/wallet/topup/simulate` — dev-only instant-credit path; remove in prod.
 
-## Future (architecture-ready)
-- Resend/SendGrid email OTP (replace dev mode)
+## Smart Business Enhancements
+1. **Wallet float + tiered reload bonuses** convert one-off spenders into prepaid members.
+2. **MRR-visible Admin KPIs** make membership tier optimization data-driven (ARPU, tier breakdown).
+3. **Audit log** unlocks safe delegation to managers — the founder can grant staff access without losing oversight.
+
+## Next phases (architecture-ready)
+- Resend/SendGrid email integration
 - Firebase Cloud Messaging push
-- NFC tap-to-check-in, geofencing, facial recognition
-- Apple/Google Wallet pass passes
-- Multi-location / franchise (add `location_id` to barbers, bookings)
-- Admin dashboard (separate web app)
-- AI scheduling and recommendations
-
-## Smart Business Enhancement
-The wallet's **tiered reload bonus** drives bigger preloads (+$100 on $500 = 20% boost), and the **Founders Club tier** at $499/mo creates a recurring premium revenue stream — together transforming customers from per-haircut spenders to high-LTV members.
+- Apple/Google Wallet passes
+- NFC tap-to-check-in
+- Multi-location / franchise (add `location_id` to barbers, bookings, transactions)
+- Customer profile view (drill-down from admin Customers table)
+- Reports CSV export
+- Refactor server.py into router modules (auth/wallet/bookings/memberships/admin)

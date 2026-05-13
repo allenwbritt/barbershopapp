@@ -37,7 +37,7 @@ export default function AdminStaff() {
       await api.post(`/admin/users/${match.id}/role`, { role: "manager" });
       setEmail("");
       await load();
-      Alert.alert("Done", `${match.email} is now a manager.`);
+      // Alert removed: row now refreshes immediately
     } catch (e: any) {
       Alert.alert("Error", e?.response?.data?.detail || "Failed");
     } finally {
