@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from core.db import db, now_utc, make_id
 from core.events import Event
 from core.notify import notify, maybe_notify_wallet_low
+from core.passes import get_or_create_pass
 from core.plans import MEMBERSHIP_PLANS
 from core.security import get_current_user
 from core.serializers import serialize_user
@@ -52,4 +53,9 @@ async def subscribe_membership(payload: MembershipSubscribeIn, user=Depends(get_
     new_balance = previous_balance - plan["monthly_cents"]
     await maybe_notify_wallet_low(user["id"], new_balance, previous_balance)
     updated = await db.users.find_one({"id": user["id"]}, {"_id": 0})
+    # Auto-issue the membership pass. Idempotent + non-fatal.
+    try:
+        await get_or_create_pass(updated, "membership")
+    except Exception:
+        pass
     return serialize_user(updated)

@@ -13,6 +13,7 @@ from core.security import create_jwt, get_current_user
 from core.serializers import serialize_user
 from core.events import Event
 from core.notify import notify
+from core.passes import get_or_create_pass
 
 router = APIRouter()
 
@@ -98,6 +99,13 @@ async def verify_otp(payload: OTPVerifyIn):
         await db.users.insert_one(user.copy())
         user = await db.users.find_one({"id": user["id"]}, {"_id": 0})
         await notify(Event.WELCOME, user["id"], channels=("inapp",))
+        # Auto-issue the loyalty/wallet pass on first sign-in. Membership pass
+        # is created when the user subscribes. Errors are swallowed so login
+        # never breaks because of pass issuance.
+        try:
+            await get_or_create_pass(user, "loyalty")
+        except Exception:
+            pass
     else:
         await db.users.update_one({"id": user["id"]}, {"$set": {"last_login": now_utc()}})
 
