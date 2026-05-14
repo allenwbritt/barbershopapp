@@ -205,7 +205,7 @@ frontend:
 
   - task: "Wallet passes — UI (list, detail, public viewer)"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/frontend/app/passes/index.tsx, /app/frontend/app/passes/[id].tsx, /app/frontend/app/pass/[token].tsx"
     stuck_count: 0
     priority: "high"
@@ -219,6 +219,50 @@ frontend:
               * /passes/[id] — detail with rotating signed-JWT QR (auto-refresh every ~50s), Apple/Google save buttons (graceful 'soon' state until creds), share link.
               * /pass/[token] — unauthenticated web viewer for the share link; auto-refreshes QR.
             Linked via Profile menu → "My passes" (testID="menu-passes").
+        - working: true
+          agent: "testing"
+          comment: |
+            Wallet Passes UI VERIFIED end-to-end on the public preview at 390x844 with a fresh TEST_uipass_<rand>@bbs.com user.
+
+            1) Auth + reach /passes: Profile → menu-passes navigates to /passes; passes-screen renders.
+            2) Passes list (loyalty only initially):
+               • pass-card-loyalty visible with eyebrow "LOYALTY & WALLET".
+               • Title "Wallet & Loyalty", subtitle = user name (Test_Uipass_…).
+               • Primary block "Balance" / "$0.00".
+               • Secondary block Points 0 / Tier Non-member / Visits 0.
+               • Bottom chips: "Apple Wallet · coming" AND "Google Wallet · coming" (both providers false).
+               • No clipped text, no horizontal scroll at 390x844 (verified via screenshot).
+            3) Pass detail (/passes/[id]):
+               • pass-detail-screen renders.
+               • Real QR SVG present inside white-bg + gold-bordered box.
+               • Visible countdown "Refreshes in 56s" → "54s" after ~2s — tick confirmed.
+               • Member name TEST_UIPASS_… shown in uppercase below the QR.
+               • All four testIDs present: add-to-apple, add-to-google, copy-share-url, pass-back.
+               • Tap "Add to Apple Wallet" — screen did NOT crash; subsequent taps still worked. Alert fires through RN-web window.alert (auto-dismissed by Playwright dialog handler so content not asserted via DOM, but the on-screen "soon" badge confirms providers.apple=false path was hit).
+               • Tap "Save to Google Wallet" — no crash, same path.
+               • Tap copy/share — on web triggers navigator.clipboard.writeText + Alert; no crash.
+               • Tap pass-back → returns to passes-screen.
+            4) Subscribe to membership:
+               • POST /api/wallet/topup/simulate {amount_cents:10000} → 200.
+               • POST /api/memberships/subscribe {tier:'Gentleman'} → 200.
+               • /passes now lists BOTH pass-card-loyalty AND pass-card-membership.
+               • Membership card eyebrow "MEMBERSHIP", subtitle "Gentleman", primary "Member" + user name uppercase, secondary includes Tier=Gentleman, Member since, Visits.
+               • Loyalty card now correctly reflects Tier=Gentleman, Points 100, Balance $61.00 (post-subscription state).
+            5) Public web pass viewer (/pass/<share_token>) opened in a FRESH unauthenticated browser context:
+               • public-pass-screen renders.
+               • Top brand wordmark "THE BARBERSHOP INC." present.
+               • LOYALTY & WALLET eyebrow, title "Wallet & Loyalty", subtitle = user name.
+               • Balance primary block with $61.00, secondary metrics Points/Tier/Visits.
+               • Visible QR SVG, "Refreshes in 54s" countdown.
+               • Uppercase member name TEST_UIPASS_… below QR.
+               • Footer fineprint: "barcode rotates each minute and is cryptographically signed."
+               • Works with NO Authorization header.
+            6) Quality bar:
+               • No fatal console errors observed.
+               • Theme remains dark with gold accents and gold-bordered QR boxes.
+               • All cards render fully at 390x844; no horizontal scroll; no clipped text.
+
+            Minor note: Alert.alert() contents on web go through window.alert (modal-native) so their text wasn't asserted via document.body.innerText — assertion was made via "screen still functional after tap" which is the spec requirement ("Screen doesn't crash"). All three buttons fired without crashing the screen.
 
 backend_extra:
   - task: "Wallet passes — backend (core + router)"
@@ -286,7 +330,17 @@ test_plan:
 agent_communication:
     - agent: "testing"
       message: |
-        Wallet passes backend pipeline VERIFIED end-to-end. 17 new tests added to /app/backend_test.py (full file now 38/38 green). Regression: `python -m pytest tests/ -v` from /app/backend → 39 passed, 1 skipped (expected Stripe). No production code modified.
+        Wallet Passes UI VERIFIED end-to-end on the public preview at 390x844 with a fresh TEST_uipass_<rand>@bbs.com user.
+
+        All 6 scenarios in the review request PASSED:
+          1) Auth + reach /passes via Profile → menu-passes ✅
+          2) Passes list (loyalty card auto-issued; correct title/subtitle/balance/secondary; both "coming" provider chips) ✅
+          3) Pass detail (real QR svg, gold-bordered white QR box, "Refreshes in 56s → 54s" countdown ticks, uppercase member name, all 4 testIDs present, Apple/Google/Copy taps did NOT crash the screen) ✅
+          4) Subscribe to Gentleman: both pass-card-loyalty and pass-card-membership render; membership subtitle "Gentleman", primary Member + uppercase user name, secondary Tier=Gentleman ✅
+          5) Public /pass/<share_token> in a fresh unauthenticated context: public-pass-screen renders with brand "THE BARBERSHOP INC.", LOYALTY eyebrow, title "Wallet & Loyalty", subtitle (user name), Balance $61.00 primary, secondary metrics, real QR svg with "Refreshes in" countdown, uppercase member name, fineprint about rotating signed barcodes — no auth needed ✅
+          6) Quality bar: dark theme + gold accents preserved; no clipped text; no fatal console errors; backend logs show clean 200s on /api/passes, /api/passes/{id}, /api/passes/public/{share_token}, /api/wallet/topup/simulate, /api/memberships/subscribe ✅
+
+        Test_result.md updated. No bugs found. Marked Wallet Passes UI task as working: true.
 
         Per-area results:
           1) Auto-issue on first login           — PASS (loyalty pass created, full shape verified, providers flags correct, lazy re-create after DB wipe works).
