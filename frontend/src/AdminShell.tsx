@@ -8,6 +8,7 @@ import { colors, typography, spacing, radius } from "./theme";
 const NAV: { label: string; icon: any; path: string; key: string }[] = [
   { label: "Overview", icon: "speedometer-outline", path: "/admin", key: "overview" },
   { label: "Bookings", icon: "calendar-outline", path: "/admin/bookings", key: "bookings" },
+  { label: "Check-in scanner", icon: "qr-code-outline", path: "/admin/scan", key: "scan" },
   { label: "Customers", icon: "people-outline", path: "/admin/customers", key: "customers" },
   { label: "Barbers", icon: "cut-outline", path: "/admin/barbers", key: "barbers" },
   { label: "Services", icon: "pricetag-outline", path: "/admin/services", key: "services" },

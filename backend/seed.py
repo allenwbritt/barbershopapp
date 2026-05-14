@@ -9,6 +9,23 @@ logger = logging.getLogger("barbershop.seed")
 
 
 async def seed_data():
+    # Flagship location — foundation for multi-location architecture.
+    if await db.locations.count_documents({}) == 0:
+        await db.locations.insert_one({
+            "id": make_id(),
+            "name": "The Barbershop Inc. — Flagship",
+            "address": "120 Lafayette St",
+            "city": "New York, NY",
+            "timezone": "America/New_York",
+            "phone": "+1 (212) 555-0199",
+            "hours": {"mon-fri": "10:00–20:00", "sat": "09:00–21:00", "sun": "10:00–18:00"},
+            "active": True,
+            "flagship": True,
+            "created_at": now_utc(),
+            "updated_at": now_utc(),
+        })
+        logger.info("Seeded flagship location")
+
     if await db.barbers.count_documents({}) == 0:
         barbers = [
             {"id": make_id(), "name": "Marcus Stone", "title": "Master Barber", "specialties": ["Skin Fade", "Beard Sculpt"], "rating": 4.9, "years_exp": 12, "avatar_url": "https://images.unsplash.com/photo-1595790753283-3c164baddb72?w=400", "status": "available", "next_opening_min": 0, "accepting_walkins": True, "walkin_queue": []},

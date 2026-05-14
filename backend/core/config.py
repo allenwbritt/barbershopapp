@@ -24,3 +24,4 @@ FIREBASE_CREDENTIALS_PATH = os.environ.get("FIREBASE_CREDENTIALS_PATH", "")
 
 # Wallet low-balance threshold in cents (2000 = $20)
 WALLET_LOW_THRESHOLD_CENTS = int(os.environ.get("WALLET_LOW_THRESHOLD_CENTS", "2000"))
+REFERRAL_REWARD_CENTS = int(os.environ.get("REFERRAL_REWARD_CENTS", "1000"))

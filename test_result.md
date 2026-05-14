@@ -333,10 +333,45 @@ backend_extra:
           agent: "main"
           comment: "Relaxed `len(barbers)==4` and `len(services)==5` to `>= seed` so admin CRUD residue no longer breaks the regression suite. 39 passed, 1 skipped after change."
 
+backend_extra_v2:
+  - task: "Referrals + multi-location + staff scanner (batch MVP build)"
+    implemented: true
+    working: true
+    file: "/app/backend/routers/referrals.py, /app/backend/routers/locations.py, /app/backend/routers/checkins.py, /app/backend/core/config.py, /app/backend/seed.py, /app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "main"
+          comment: |
+            Shipped 3 backend modules in batch:
+              1. REFERRALS — GET /api/referrals/me + POST /api/referrals/redeem (one-time, dual $10 wallet credit + REFERRAL_REWARD/WALLET_RELOAD notifications). Curl-verified end-to-end.
+              2. LOCATIONS — GET /api/locations + admin CRUD; flagship auto-seeded; foundation for multi-shop.
+              3. CHECK-INS rewrite — adds POST /bookings/scan-checkin (staff QR-scan), POST /checkins/nfc (qr_token OR tag_id), and POST/GET /admin/nfc-tags for keyfob provisioning. All variants reuse the existing signed-JWT verification path.
+              All 39 backend tests still green (0 regressions).
+
+frontend_extra_v2:
+  - task: "Referrals screen + staff scanner + profile/admin wiring"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/app/refer.tsx, /app/frontend/app/admin/scan.tsx, /app/frontend/app/(tabs)/profile.tsx, /app/frontend/src/AdminShell.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: |
+            * /refer.tsx — hero with code, share/copy CTA, stats (friends joined + earned), one-time redeem input, history.
+            * /admin/scan.tsx — staff scanner: paste pass JWT → /api/admin/passes/scan (identify) → /api/bookings/scan-checkin (check in). Shows customer identity + recent scans.
+            * Profile → "Refer a friend".
+            * Admin sidebar → "Check-in scanner".
+
 metadata:
   created_by: "main_agent"
-  version: "1.2"
-  test_sequence: 4
+  version: "1.3"
+  test_sequence: 5
   run_ui: false
 
 test_plan:
