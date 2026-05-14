@@ -1,45 +1,80 @@
-import React, { useCallback, useState } from "react";
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from "react-native";
+import React, { useCallback, useEffect, useState } from "react";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Platform } from "react-native";
 import { useRouter, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { api } from "../src/api";
+import { useNotifications } from "../src/NotificationsContext";
 import { colors, typography, spacing, radius } from "../src/theme";
-
-type Notif = { id: string; title: string; body: string; type: string; read: boolean; created_at: string };
 
 const ICONS: Record<string, any> = {
   welcome: "sparkles-outline",
+  booking_confirmed: "checkmark-circle-outline",
+  booking_cancelled: "close-circle-outline",
+  booking_rescheduled: "swap-horizontal-outline",
+  appointment_reminder: "alarm-outline",
+  barber_ready: "cut-outline",
+  wallet_low: "wallet-outline",
+  wallet_reload: "card-outline",
+  wallet_adjusted: "wallet-outline",
   wallet: "wallet-outline",
-  booking: "calendar-outline",
-  checkin: "qr-code-outline",
+  referral_reward: "gift-outline",
+  membership_updated: "ribbon-outline",
   membership: "ribbon-outline",
+  broadcast: "megaphone-outline",
+  checkin: "qr-code-outline",
+  booking: "calendar-outline",
 };
+
+type Prefs = { push_enabled: boolean; events: Record<string, boolean> };
 
 export default function Notifications() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [items, setItems] = useState<Notif[]>([]);
+  const { items, unread, refresh, markRead, markAllRead, loading } = useNotifications();
   const [refreshing, setRefreshing] = useState(false);
+  const [prefs, setPrefs] = useState<Prefs | null>(null);
+  const [hasDevice, setHasDevice] = useState<boolean | null>(null);
 
-  const load = useCallback(async () => {
+  // Pull push status so we can show a fallback hint when push isn't active.
+  const loadPushStatus = useCallback(async () => {
     try {
-      const res = await api.get("/notifications");
-      setItems(res.data);
-    } catch {}
+      const [p, devs] = await Promise.all([
+        api.get("/push/preferences"),
+        api.get("/push/devices"),
+      ]);
+      setPrefs(p.data);
+      setHasDevice((devs.data || []).length > 0);
+    } catch {
+      setPrefs(null);
+      setHasDevice(null);
+    }
   }, []);
 
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  useFocusEffect(useCallback(() => { refresh(); loadPushStatus(); }, [refresh, loadPushStatus]));
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await load();
+    await Promise.all([refresh(), loadPushStatus()]);
     setRefreshing(false);
   };
 
-  const markRead = async (id: string) => {
-    setItems((p) => p.map((n) => (n.id === id ? { ...n, read: true } : n)));
-    try { await api.post(`/notifications/${id}/read`); } catch {}
+  const pushDormant =
+    Platform.OS === "web" ||
+    prefs?.push_enabled === false ||
+    (prefs !== null && hasDevice === false);
+
+  const pushHintBody = () => {
+    if (Platform.OS === "web") {
+      return "You're on the web. Install the mobile app to get push alerts when you're not looking.";
+    }
+    if (prefs?.push_enabled === false) {
+      return "Push is paused. Re-enable in Notification settings to get real-time alerts.";
+    }
+    if (hasDevice === false) {
+      return "No device registered yet. Open Notification settings and allow push to receive alerts.";
+    }
+    return "";
   };
 
   return (
@@ -53,16 +88,56 @@ export default function Notifications() {
         <TouchableOpacity onPress={() => router.back()} hitSlop={12}>
           <Ionicons name="chevron-back" size={26} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Notifications</Text>
+        <View style={styles.headerCenter}>
+          <Text style={styles.headerTitle}>Inbox</Text>
+          {unread > 0 && (
+            <View style={styles.countPill}>
+              <Text style={styles.countPillText}>{unread} new</Text>
+            </View>
+          )}
+        </View>
         <TouchableOpacity onPress={() => router.push("/notification-preferences")} hitSlop={12} testID="open-notif-prefs">
           <Ionicons name="settings-outline" size={22} color={colors.text} />
         </TouchableOpacity>
       </View>
 
+      {pushDormant && (
+        <View style={styles.fallbackBanner} testID="push-fallback-banner">
+          <Ionicons name="information-circle-outline" size={18} color={colors.gold} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.fallbackTitle}>You're getting in-app alerts only</Text>
+            <Text style={styles.fallbackBody}>{pushHintBody()}</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.fallbackCTA}
+            onPress={() => router.push("/notification-preferences")}
+            testID="fallback-cta"
+          >
+            <Text style={styles.fallbackCTAText}>Open</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {unread > 0 && (
+        <View style={styles.toolbar}>
+          <TouchableOpacity
+            onPress={markAllRead}
+            style={styles.markAllBtn}
+            testID="mark-all-read"
+          >
+            <Ionicons name="checkmark-done-outline" size={14} color={colors.gold} />
+            <Text style={styles.markAllText}>Mark all as read</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
       {items.length === 0 ? (
         <View style={styles.empty}>
           <Ionicons name="notifications-off-outline" size={32} color={colors.textTertiary} />
           <Text style={styles.emptyText}>You're all caught up.</Text>
+          <Text style={styles.emptySub}>
+            We'll surface booking updates, wallet activity, and live barber alerts here in real time.
+          </Text>
         </View>
       ) : (
         <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.md, gap: 10 }}>
@@ -75,7 +150,11 @@ export default function Notifications() {
               testID={`notif-${n.id}`}
             >
               <View style={styles.iconWrap}>
-                <Ionicons name={ICONS[n.type] || "notifications-outline"} size={18} color={colors.gold} />
+                <Ionicons
+                  name={ICONS[n.event || n.type] || "notifications-outline"}
+                  size={18}
+                  color={colors.gold}
+                />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.rowTitle}>{n.title}</Text>
@@ -99,9 +178,58 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: spacing.md,
   },
+  headerCenter: { flexDirection: "row", alignItems: "center", gap: 8 },
   headerTitle: { color: colors.text, fontSize: 16, fontWeight: "600" },
-  empty: { alignItems: "center", marginTop: 100, gap: 12 },
+  countPill: {
+    backgroundColor: colors.gold,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radius.full,
+  },
+  countPillText: { color: "#000", fontSize: 10, fontWeight: "800", letterSpacing: 0.3 },
+  fallbackBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.bgElevated,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderGold,
+  },
+  fallbackTitle: { color: colors.text, fontSize: 13, fontWeight: "700" },
+  fallbackBody: { color: colors.textSecondary, fontSize: 11, marginTop: 2, lineHeight: 15 },
+  fallbackCTA: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.borderGold,
+  },
+  fallbackCTAText: { color: colors.gold, fontSize: 11, fontWeight: "700", letterSpacing: 0.4 },
+  toolbar: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    paddingHorizontal: spacing.lg,
+    marginTop: spacing.sm,
+  },
+  markAllBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.borderGold,
+  },
+  markAllText: { color: colors.gold, fontSize: 11, fontWeight: "700", letterSpacing: 0.3 },
+  empty: { alignItems: "center", marginTop: 80, gap: 8, paddingHorizontal: spacing.lg },
   emptyText: { color: colors.textSecondary, fontSize: 14 },
+  emptySub: { color: colors.textTertiary, fontSize: 12, textAlign: "center", lineHeight: 17 },
   row: {
     flexDirection: "row",
     backgroundColor: colors.bgElevated,

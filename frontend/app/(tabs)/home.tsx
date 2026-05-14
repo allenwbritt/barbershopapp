@@ -14,6 +14,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { api } from "../../src/api";
 import { useAuth } from "../../src/AuthContext";
+import { useNotifications } from "../../src/NotificationsContext";
 import { colors, typography, spacing, radius, formatCents } from "../../src/theme";
 import BarberRadar from "../../src/BarberRadar";
 
@@ -29,29 +30,28 @@ export default function Home() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user, refreshUser } = useAuth();
+  const { unread, refresh: refreshNotifs } = useNotifications();
   const [barbers, setBarbers] = useState<any[]>([]);
   const [nextBooking, setNextBooking] = useState<Booking | null>(null);
-  const [unread, setUnread] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [b, bk, n] = await Promise.all([
+      const [b, bk] = await Promise.all([
         api.get("/barbers"),
         api.get("/bookings"),
-        api.get("/notifications"),
       ]);
       setBarbers(b.data);
       const upcoming = (bk.data as Booking[])
         .filter((x) => x.status === "confirmed" || x.status === "checked_in")
         .sort((a, c) => new Date(a.slot).getTime() - new Date(c.slot).getTime());
       setNextBooking(upcoming[0] || null);
-      setUnread((n.data as any[]).filter((x) => !x.read).length);
       await refreshUser();
+      await refreshNotifs();
     } catch (e) {
       // ignore
     }
-  }, [refreshUser]);
+  }, [refreshUser, refreshNotifs]);
 
   useFocusEffect(
     useCallback(() => {
@@ -105,7 +105,11 @@ export default function Home() {
           testID="open-notifications-btn"
         >
           <Ionicons name="notifications-outline" size={22} color={colors.text} />
-          {unread > 0 && <View style={styles.badge} />}
+          {unread > 0 && (
+            <View style={styles.badge} testID="bell-badge">
+              <Text style={styles.badgeText}>{unread > 9 ? "9+" : unread}</Text>
+            </View>
+          )}
         </TouchableOpacity>
       </View>
 
@@ -256,12 +260,21 @@ const styles = StyleSheet.create({
   },
   badge: {
     position: "absolute",
-    top: 9,
-    right: 9,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    top: 4,
+    right: 4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    paddingHorizontal: 4,
     backgroundColor: colors.gold,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badgeText: {
+    color: "#000",
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.2,
   },
   glanceRow: { flexDirection: "row", paddingHorizontal: spacing.lg, gap: 12, marginTop: spacing.sm },
   glanceCard: {

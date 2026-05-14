@@ -264,6 +264,24 @@ frontend:
 
             Minor note: Alert.alert() contents on web go through window.alert (modal-native) so their text wasn't asserted via document.body.innerText — assertion was made via "screen still functional after tap" which is the spec requirement ("Screen doesn't crash"). All three buttons fired without crashing the screen.
 
+  - task: "In-app notification fallback UI"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/NotificationsContext.tsx, /app/frontend/src/NotificationToast.tsx, /app/frontend/app/_layout.tsx, /app/frontend/app/(tabs)/home.tsx, /app/frontend/app/notifications.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: |
+            Built a complete in-app fallback so the app stays informative even without FCM/push:
+              * NotificationsProvider polls /api/notifications every 30s while authenticated + foreground (AppState listener refreshes on resume).
+              * NotificationToast slides in from top of screen for any newly arrived unread notification; auto-dismisses in 5s; tap → marks read + navigates to /notifications.
+              * Home bell now shows a numeric badge ("1"…"9+") driven by context unread.
+              * /notifications upgraded: header count pill, "Mark all as read" toolbar, push-status fallback banner explaining when push is dormant (web / push disabled / no devices) with an "Open" CTA to /notification-preferences, polished unread rows (gold border + tinted bg + dot).
+              * Context exposed via useNotifications() — single source of truth for unread count across screens.
+
 backend_extra:
   - task: "Wallet passes — backend (core + router)"
     implemented: true
